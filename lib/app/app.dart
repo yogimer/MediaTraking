@@ -51,18 +51,17 @@ class _MediaTrackingAppState extends ConsumerState<MediaTrackingApp> {
   }
 
   /// Saves newly earned badges. Shows one of them, at most once per session.
-  void _onProgress(PlayerProgress? progress) {
+  Future<void> _onProgress(PlayerProgress? progress) async {
     final saved = ref.read(earnedBadgesProvider).value;
     if (progress == null || saved == null) return;
-    final fresh = progress.earned.difference(saved);
-    if (fresh.isEmpty) return;
-    unawaited(ref.read(repositoryProvider).saveBadges(fresh));
-    if (_celebrated) return;
-    _celebrated = true;
+    if (progress.earned.difference(saved).isEmpty) return;
+    final fresh = await ref.read(repositoryProvider).awardBadges();
+    if (fresh.isEmpty || _celebrated) return;
     final badge = badges.where((b) => fresh.contains(b.id)).last;
     _messenger.currentState?.showSnackBar(
       SnackBar(
         persist: false,
+        onVisible: () => _celebrated = true,
         content: Row(
           children: [
             const Icon(Icons.emoji_events_rounded, color: AppColors.amber),
@@ -78,7 +77,7 @@ class _MediaTrackingAppState extends ConsumerState<MediaTrackingApp> {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(playerProvider, (_, next) => _onProgress(next));
+    ref.listen(playerProvider, (_, next) => unawaited(_onProgress(next)));
     return MaterialApp.router(
       title: 'MediaTracking',
       debugShowCheckedModeBanner: false,

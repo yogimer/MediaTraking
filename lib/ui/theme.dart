@@ -103,7 +103,10 @@ ThemeData buildTheme() {
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
     ),
-    dialogTheme: const DialogThemeData(backgroundColor: AppColors.surface),
+    dialogTheme: const DialogThemeData(
+      backgroundColor: AppColors.surface,
+      titleTextStyle: AppText.title,
+    ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: AppColors.surface,

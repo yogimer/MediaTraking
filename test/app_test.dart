@@ -33,6 +33,10 @@ void main() {
 
     await app.tap(find.text('Undo'));
     expect(find.text('S1 E1 · Anjin'), findsOneWidget);
+    expect(find.textContaining('Trophy unlocked'), findsNothing);
+    expect(await app.data((repo) => repo.watchBadges().first), isEmpty);
+    await app.tab('Profile');
+    expect(find.text('Level 1 · 0 XP'), findsOneWidget);
     await app.stop();
   });
 
@@ -83,6 +87,56 @@ void main() {
     final entry = library.single;
     expect(entry.item.status, WatchStatus.completed);
     expect(entry.item.rating, greaterThanOrEqualTo(4.5));
+    await app.stop();
+  });
+
+  testWidgets('going back to search leaves the keyboard closed', (
+    tester,
+  ) async {
+    final app = await AppHarness.create(tester);
+    await app.start(FakeCatalog([movie(1, name: 'Found it')]));
+    await app.tab('Search');
+    await tester.enterText(find.byType(TextField), 'found');
+    await app.settle();
+    expect(tester.testTextInput.isVisible, isTrue);
+    await app.tap(find.text('2020'));
+    await app.tap(find.byTooltip('Back'));
+    expect(find.text('2020'), findsOneWidget);
+    expect(tester.testTextInput.isVisible, isFalse);
+    await app.stop();
+  });
+
+  testWidgets('screen readers hear buttons and working checkboxes', (
+    tester,
+  ) async {
+    final app = await AppHarness.create(tester);
+    final show = series(1, name: 'Mystery');
+    await app.data((repo) async {
+      await repo.cacheDetails(show);
+      await repo.setStatus('tv:1', WatchStatus.watching);
+    });
+    await app.start(FakeCatalog([show]));
+    await app.tap(find.text('Details'));
+    await app.scrollTo(find.text('Season 1'));
+    expect(
+      tester.getSemantics(find.text('Season 1')),
+      isSemantics(isButton: true, hasTapAction: true),
+    );
+    await app.tap(find.text('Season 1'));
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Episode 2 watched')),
+      isSemantics(
+        hasCheckedState: true,
+        isChecked: false,
+        hasEnabledState: true,
+        isEnabled: true,
+        hasTapAction: true,
+      ),
+    );
+    expect(
+      tester.getSemantics(find.text('Episode 2')),
+      isSemantics(isButton: true, hasTapAction: true),
+    );
     await app.stop();
   });
 

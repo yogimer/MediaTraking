@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 
 import '../domain/library_entry.dart';
 import '../domain/models.dart';
+import '../domain/progress.dart';
 import 'database.dart';
 
 /// Puts a title back the way it was before an action.
@@ -137,7 +138,9 @@ class LibraryRepository {
 
   // --- Reads ---
 
-  Stream<List<LibraryEntry>> watchLibrary() {
+  Stream<List<LibraryEntry>> watchLibrary() => _library().watch();
+
+  Selectable<LibraryEntry> _library() {
     const aired = 'e.air_date IS NOT NULL AND e.air_date <= ?1';
     const unwatched =
         'NOT EXISTS (SELECT 1 FROM episode_watches w WHERE w.episode_id = e.id AND w.deleted = 0)';
@@ -182,25 +185,21 @@ ORDER BY l.last_activity_at DESC, t.name
             db.episodeWatches,
           },
         )
-        .watch()
         .map(
-          (rows) => [
-            for (final r in rows)
-              LibraryEntry(
-                item: db.libraryItems.map(r.data, tablePrefix: 'l'),
-                title: db.titles.map(r.data, tablePrefix: 't'),
-                nextEpisode: r.data['n.id'] == null
-                    ? null
-                    : db.episodes.map(r.data, tablePrefix: 'n'),
-                totalEpisodes: r.readNullable<int>('total') ?? 0,
-                airedEpisodes: r.readNullable<int>('aired') ?? 0,
-                watchedEpisodes: r.readNullable<int>('watched') ?? 0,
-                totalMinutes: r.readNullable<int>('total_min') ?? 0,
-                watchedMinutes: r.readNullable<int>('watched_min') ?? 0,
-                nextSeasonTotal: r.read<int>('season_total'),
-                nextSeasonWatched: r.read<int>('season_watched'),
-              ),
-          ],
+          (r) => LibraryEntry(
+            item: db.libraryItems.map(r.data, tablePrefix: 'l'),
+            title: db.titles.map(r.data, tablePrefix: 't'),
+            nextEpisode: r.data['n.id'] == null
+                ? null
+                : db.episodes.map(r.data, tablePrefix: 'n'),
+            totalEpisodes: r.readNullable<int>('total') ?? 0,
+            airedEpisodes: r.readNullable<int>('aired') ?? 0,
+            watchedEpisodes: r.readNullable<int>('watched') ?? 0,
+            totalMinutes: r.readNullable<int>('total_min') ?? 0,
+            watchedMinutes: r.readNullable<int>('watched_min') ?? 0,
+            nextSeasonTotal: r.read<int>('season_total'),
+            nextSeasonWatched: r.read<int>('season_watched'),
+          ),
         );
   }
 
@@ -236,7 +235,9 @@ ORDER BY l.last_activity_at DESC, t.name
             ..where((t) => t.titleId.equals(titleId) & t.deleted.equals(false)))
           .watchSingleOrNull();
 
-  Stream<List<Activity>> watchActivity() => db
+  Stream<List<Activity>> watchActivity() => _activity().watch();
+
+  Selectable<Activity> _activity() => db
       .customSelect(
         '''
 SELECT w.title_id, t.type, COALESCE(e.runtime, 0) AS minutes, w.watched_at, w.logged_at, w.service, w.plays, t.genres
@@ -249,26 +250,20 @@ WHERE w.deleted = 0
 ''',
         readsFrom: {db.episodeWatches, db.movieWatches, db.titles, db.episodes},
       )
-      .watch()
       .map(
-        (rows) => [
-          for (final r in rows)
-            Activity(
-              titleId: r.read('title_id'),
-              type: MediaType.values.byName(r.read('type')),
-              minutes: r.read('minutes'),
-              watchedAt: switch (r.readNullable<int>('watched_at')) {
-                final ms? => DateTime.fromMillisecondsSinceEpoch(ms),
-                null => null,
-              },
-              loggedAt: DateTime.fromMillisecondsSinceEpoch(
-                r.read('logged_at'),
-              ),
-              service: r.readNullable('service'),
-              plays: r.read('plays'),
-              genres: splitGenres(r.read('genres')),
-            ),
-        ],
+        (r) => Activity(
+          titleId: r.read('title_id'),
+          type: MediaType.values.byName(r.read('type')),
+          minutes: r.read('minutes'),
+          watchedAt: switch (r.readNullable<int>('watched_at')) {
+            final ms? => DateTime.fromMillisecondsSinceEpoch(ms),
+            null => null,
+          },
+          loggedAt: DateTime.fromMillisecondsSinceEpoch(r.read('logged_at')),
+          service: r.readNullable('service'),
+          plays: r.read('plays'),
+          genres: splitGenres(r.read('genres')),
+        ),
       );
 
   /// Upcoming episodes and movie releases for library titles, by day.
@@ -652,7 +647,8 @@ ORDER BY day, t.name, e.ord
     );
   }
 
-  /// Runs [action] and returns a function that restores the title's rows.
+  /// Runs [action] and returns a function that restores the title's rows and
+  /// takes back the trophies earned since.
   Future<Undo> _undoable(
     String titleId,
     Future<void> Function() action,
@@ -666,9 +662,13 @@ ORDER BY day, t.name, e.ord
               (t) => t.titleId.equals(titleId) & t.deleted.equals(false),
             ))
             .getSingleOrNull();
+    final badgesBefore = await _badges();
     await action();
     return () => db.transaction(() async {
       await remove(titleId);
+      await (db.delete(
+        db.earnedBadges,
+      )..where((t) => t.badgeId.isNotIn(badgesBefore))).go();
       if (item != null) {
         await db
             .into(db.libraryItems)
@@ -698,12 +698,17 @@ ORDER BY day, t.name, e.ord
     db.userServices,
   )..where((t) => t.deleted.equals(false))).watch();
 
-  Future<void> putService(String service, {double? monthlyPrice}) => db
+  Future<void> putService(
+    String service, {
+    double? monthlyPrice,
+    String? currency,
+  }) => db
       .into(db.userServices)
       .insertOnConflictUpdate(
         UserService(
           service: service,
           monthlyPrice: monthlyPrice,
+          currency: currency,
           updatedAt: _now,
           deleted: false,
         ).toCompanion(false),
@@ -719,16 +724,33 @@ ORDER BY day, t.name, e.ord
         ),
       );
 
+  Future<Set<String>> _badges() async => {
+    for (final r in await db.select(db.earnedBadges).get()) r.badgeId,
+  };
+
   Stream<Set<String>> watchBadges() => db
       .select(db.earnedBadges)
       .watch()
       .map((rows) => {for (final r in rows) r.badgeId});
 
-  Future<void> saveBadges(Iterable<String> ids) => db.batch(
-    (b) => b.insertAll(db.earnedBadges, [
-      for (final id in ids) EarnedBadge(badgeId: id, earnedAt: _now),
-    ], mode: InsertMode.insertOrIgnore),
-  );
+  /// Saves trophies the library now qualifies for and returns the new ones.
+  /// Reads everything in one transaction, so it never awards a trophy for
+  /// something that was just undone.
+  Future<Set<String>> awardBadges() => db.transaction(() async {
+    final saved = await _badges();
+    final fresh = computeProgress(
+      library: await _library().get(),
+      activity: await _activity().get(),
+      alreadyEarned: saved,
+      now: _clock(),
+    ).earned.difference(saved);
+    await db.batch(
+      (b) => b.insertAll(db.earnedBadges, [
+        for (final id in fresh) EarnedBadge(badgeId: id, earnedAt: _now),
+      ]),
+    );
+    return fresh;
+  });
 
   Stream<Map<String, String>> watchSettings() => db
       .select(db.settings)

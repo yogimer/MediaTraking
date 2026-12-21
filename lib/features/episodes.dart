@@ -185,8 +185,13 @@ class _EpisodesPageState extends ConsumerState<EpisodesPage> {
                             ],
                           ),
                         ),
-                        if (canMarkSeason)
-                          TextButton(
+                        // Keeps its space, so the list doesn't jump.
+                        Visibility(
+                          visible: canMarkSeason,
+                          maintainState: true,
+                          maintainAnimation: true,
+                          maintainSize: true,
+                          child: TextButton(
                             onPressed: () => _run(
                               _repo.watchSeason(widget.titleId, season),
                               season == 0
@@ -194,9 +199,8 @@ class _EpisodesPageState extends ConsumerState<EpisodesPage> {
                                   : 'Season $season watched',
                             ),
                             child: const Text('Mark all'),
-                          )
-                        else
-                          const SizedBox(width: 8),
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -269,7 +273,7 @@ class _EpisodeRow extends StatelessWidget {
     };
     return Material(
       color: isNext ? const Color(0x1F8FB4FF) : Colors.transparent,
-      child: InkWell(
+      child: ButtonInk(
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 8, 12, 8),

@@ -42,10 +42,12 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
       body: Stack(
         children: [
           const Positioned.fill(child: Ambient(color: AppColors.series)),
-          SafeArea(
-            bottom: false,
+          TopFade(
             child: ListView(
-              padding: const EdgeInsets.only(top: 16, bottom: tabBarSpace),
+              padding: EdgeInsets.only(
+                top: statusBarSpace(context) + 16,
+                bottom: tabBarSpace,
+              ),
               children: [
                 Padding(
                   padding: pagePadding,

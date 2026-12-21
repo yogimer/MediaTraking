@@ -90,12 +90,16 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
       body: Stack(
         children: [
           const Positioned.fill(child: Ambient(color: AppColors.series)),
-          SafeArea(
-            bottom: false,
+          TopFade(
             child: CustomScrollView(
               slivers: [
                 SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                  padding: EdgeInsets.fromLTRB(
+                    20,
+                    statusBarSpace(context) + 16,
+                    20,
+                    0,
+                  ),
                   sliver: SliverList.list(
                     children: [
                       Row(
@@ -337,7 +341,7 @@ class _ListTile extends StatelessWidget {
   final LibraryEntry entry;
 
   @override
-  Widget build(BuildContext context) => InkWell(
+  Widget build(BuildContext context) => ButtonInk(
     onTap: () => context.openTitle(entry.title.id),
     borderRadius: BorderRadius.circular(16),
     child: Padding(

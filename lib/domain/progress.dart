@@ -5,6 +5,7 @@ import 'models.dart';
 
 /// Streaks, XP, seasons and trophies. Everything here is worked out from what
 /// the user logged, so undoing an episode also takes back what it earned.
+/// Trophies stay once earned, unless the action that earned them is undone.
 
 const xpPerEpisode = 10;
 const xpPerMovie = 30;
