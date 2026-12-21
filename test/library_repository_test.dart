@@ -178,6 +178,21 @@ void main() {
     });
   });
 
+  test('undo takes back only the trophies the action earned', () async {
+    await repo.cacheDetails(series(1));
+    await repo.cacheDetails(movie(2));
+    await repo.setStatus('movie:2', WatchStatus.completed);
+    expect(await repo.awardBadges(), isNotEmpty);
+    final before = await repo.watchBadges().first;
+
+    final undo = await repo.watchSeason('tv:1', 1);
+    // Nothing is awarded twice.
+    expect((await repo.awardBadges()).intersection(before), isEmpty);
+    await undo();
+    expect(await repo.awardBadges(), isEmpty);
+    expect(await repo.watchBadges().first, before);
+  });
+
   test('stale titles depend on whether the series is still running', () async {
     await repo.cacheDetails(series(1));
     await repo.cacheDetails(series(2, ended: true));

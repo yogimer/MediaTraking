@@ -206,7 +206,7 @@ class _LanguagesSheet extends ConsumerWidget {
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const Text('Audio languages', style: AppText.title),
             const SizedBox(height: 16),

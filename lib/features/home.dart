@@ -49,127 +49,131 @@ class HomePage extends ConsumerWidget {
                 ? const Ambient(color: AppColors.amber)
                 : Ambient(name: hero.title.name, path: hero.title.posterPath),
           ),
-          ListView(
-            padding: const EdgeInsets.only(bottom: tabBarSpace),
-            children: [
-              if (hero != null)
-                _Hero(hero)
-              else
-                const SafeArea(
-                  bottom: false,
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(20, 16, 20, 0),
-                    child: _Greeting(),
+          ScrollHeader(
+            revealAt: 24,
+            child: ListView(
+              padding: const EdgeInsets.only(bottom: tabBarSpace),
+              children: [
+                if (hero != null)
+                  _Hero(hero)
+                else
+                  const SafeArea(
+                    bottom: false,
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(20, 16, 20, 0),
+                      child: _Greeting(),
+                    ),
                   ),
-                ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (library.isEmpty)
-                      EmptyState(
-                        icon: Icons.live_tv_rounded,
-                        title: 'What are you watching?',
-                        message: 'Add a series or movie and the next episode shows up here.',
-                        action: 'Find a title',
-                        onAction: () => context.go('/search'),
-                      )
-                    else if (hero == null)
-                      GlassCard(
-                        onTap: () => context.go('/search'),
-                        child: const Row(
-                          children: [
-                            Icon(
-                              Icons.done_all_rounded,
-                              color: AppColors.green,
-                            ),
-                            SizedBox(width: 12),
-                            Expanded(
-                              child: Text(
-                                "You're all caught up. Start something new?",
-                                style: AppText.strong,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (library.isEmpty)
+                        EmptyState(
+                          icon: Icons.live_tv_rounded,
+                          title: 'What are you watching?',
+                          message: 'Add a series or movie and the next episode shows up here.',
+                          action: 'Find a title',
+                          onAction: () => context.go('/search'),
+                        )
+                      else if (hero == null)
+                        GlassCard(
+                          onTap: () => context.go('/search'),
+                          child: const Row(
+                            children: [
+                              Icon(
+                                Icons.done_all_rounded,
+                                color: AppColors.green,
                               ),
-                            ),
-                            Icon(
-                              Icons.chevron_right_rounded,
-                              color: AppColors.muted,
-                            ),
-                          ],
-                        ),
-                      ),
-                    if (upNext.length > 1) ...[
-                      const SectionHeader('Up next'),
-                      for (final e in upNext.skip(1)) ...[
-                        _UpNextCard(e),
-                        const SizedBox(height: 10),
-                      ],
-                    ],
-                    if (showServices) ...[
-                      const SizedBox(height: 8),
-                      const _ServicesCard(),
-                    ],
-                    if (bosses.isNotEmpty) ...[
-                      const SizedBox(height: 10),
-                      SectionHeader(
-                        'Active bosses',
-                        action: 'All quests',
-                        onAction: () => context.openPage('slayers'),
-                      ),
-                      for (final b in bosses.take(2)) ...[
-                        BossCard(b),
-                        const SizedBox(height: 10),
-                      ],
-                    ],
-                    if (coming.isNotEmpty) ...[
-                      const SizedBox(height: 10),
-                      SectionHeader(
-                        'Coming up',
-                        action: 'Calendar',
-                        onAction: () => context.go('/calendar'),
-                      ),
-                      for (final c in coming) ...[
-                        CalendarCard(c, showDate: true),
-                        const SizedBox(height: 10),
-                      ],
-                    ],
-                  ],
-                ),
-              ),
-              if (watchlist.isNotEmpty) ...[
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(20, 10, 20, 0),
-                  child: SectionHeader('On your watchlist'),
-                ),
-                SizedBox(
-                  height: 168,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    padding: pagePadding,
-                    itemCount: watchlist.length.clamp(0, 20),
-                    separatorBuilder: (_, _) => const SizedBox(width: 12),
-                    itemBuilder: (context, i) {
-                      final title = watchlist[i].title;
-                      return Semantics(
-                        button: true,
-                        label: title.name,
-                        child: GestureDetector(
-                          onTap: () => context.openTitle(title.id),
-                          child: Align(
-                            alignment: Alignment.topCenter,
-                            child: Poster(
-                              name: title.name,
-                              path: title.posterPath,
-                              width: 106,
-                            ),
+                              SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  "You're all caught up. Start something new?",
+                                  style: AppText.strong,
+                                ),
+                              ),
+                              Icon(
+                                Icons.chevron_right_rounded,
+                                color: AppColors.muted,
+                              ),
+                            ],
                           ),
                         ),
-                      );
-                    },
+                      if (upNext.length > 1) ...[
+                        const SectionHeader('Up next'),
+                        for (final e in upNext.skip(1)) ...[
+                          _UpNextCard(e),
+                          const SizedBox(height: 10),
+                        ],
+                      ],
+                      if (showServices) ...[
+                        const SizedBox(height: 8),
+                        const _ServicesCard(),
+                      ],
+                      if (bosses.isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        SectionHeader(
+                          'Active bosses',
+                          action: 'All quests',
+                          onAction: () => context.openPage('slayers'),
+                        ),
+                        for (final b in bosses.take(2)) ...[
+                          BossCard(b),
+                          const SizedBox(height: 10),
+                        ],
+                      ],
+                      if (coming.isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        SectionHeader(
+                          'Coming up',
+                          action: 'Calendar',
+                          onAction: () => context.go('/calendar'),
+                        ),
+                        for (final c in coming) ...[
+                          CalendarCard(c, showDate: true),
+                          const SizedBox(height: 10),
+                        ],
+                      ],
+                    ],
                   ),
                 ),
+                if (watchlist.isNotEmpty) ...[
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(20, 10, 20, 0),
+                    child: SectionHeader('On your watchlist'),
+                  ),
+                  SizedBox(
+                    height: 168,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      padding: pagePadding,
+                      itemCount: watchlist.length.clamp(0, 20),
+                      separatorBuilder: (_, _) => const SizedBox(width: 12),
+                      itemBuilder: (context, i) {
+                        final title = watchlist[i].title;
+                        return Semantics(
+                          button: true,
+                          label: title.name,
+                          excludeSemantics: true,
+                          child: GestureDetector(
+                            onTap: () => context.openTitle(title.id),
+                            child: Align(
+                              alignment: Alignment.topCenter,
+                              child: Poster(
+                                name: title.name,
+                                path: title.posterPath,
+                                width: 106,
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ],
       ),
@@ -213,7 +217,7 @@ class _Greeting extends ConsumerWidget {
             shape: const StadiumBorder(
               side: BorderSide(color: Color(0x55FFB547)),
             ),
-            child: InkWell(
+            child: ButtonInk(
               customBorder: const StadiumBorder(),
               onTap: () => context.openPage('slayers'),
               child: Padding(
@@ -303,11 +307,12 @@ class _Hero extends ConsumerWidget {
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
                       colors: [
-                        Color(0x990A0A0C),
-                        Color(0x1A0A0A0C),
+                        Color(0x590A0A0C),
+                        Color(0x3D0A0A0C),
+                        Color(0x660A0A0C),
                         Color(0xCC0A0A0C),
                       ],
-                      stops: [0, 0.3, 0.75],
+                      stops: [0, 0.25, 0.5, 0.75],
                     ),
                   ),
                 ),

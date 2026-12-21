@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../app/options.dart';
 import '../domain/models.dart';
 
 part 'database.g.dart';
@@ -116,6 +117,9 @@ class MovieWatches extends Table {
 class UserServices extends Table {
   TextColumn get service => text()();
   RealColumn get monthlyPrice => real().nullable()();
+
+  /// The symbol the price was entered in. Null when there is no price.
+  TextColumn get currency => text().nullable()();
   IntColumn get updatedAt => integer()();
   BoolColumn get deleted => boolean().withDefault(const Constant(false))();
 
@@ -166,5 +170,25 @@ class AppDatabase extends _$AppDatabase {
       );
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onUpgrade: (m, from, to) async {
+      if (from < 2) {
+        await m.addColumn(userServices, userServices.currency);
+        // Prices used to follow the region, so they are in its currency.
+        final region = await (select(
+          settings,
+        )..where((t) => t.key.equals('region'))).getSingleOrNull();
+        await (update(
+          userServices,
+        )..where((t) => t.monthlyPrice.isNotNull())).write(
+          UserServicesCompanion(
+            currency: Value(regionFor(region?.value ?? 'IN').currency),
+          ),
+        );
+      }
+    },
+  );
 }

@@ -25,7 +25,8 @@ class ProfilePage extends ConsumerWidget {
     final services = ref.watch(servicesProvider).value ?? const [];
     final costs = [
       for (final s in services)
-        if (costPerHour(s, month) case final cost?) (s.service, cost),
+        if (costPerHour(s, month) case final cost?)
+          (s.service, '${s.currency ?? ''}${formatPrice(cost)}'),
     ];
     final earnedFirst = [
       ...badges.where((b) => player.earned.contains(b.id)).toList().reversed,
@@ -39,10 +40,14 @@ class ProfilePage extends ConsumerWidget {
       body: Stack(
         children: [
           const Positioned.fill(child: Ambient(color: AppColors.amber)),
-          SafeArea(
-            bottom: false,
+          TopFade(
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, tabBarSpace),
+              padding: EdgeInsets.fromLTRB(
+                20,
+                statusBarSpace(context) + 16,
+                20,
+                tabBarSpace,
+              ),
               children: [
                 Row(
                   children: [
@@ -59,7 +64,7 @@ class ProfilePage extends ConsumerWidget {
                     ),
                     const SizedBox(width: 16),
                     Expanded(
-                      child: GestureDetector(
+                      child: ButtonInk(
                         onTap: () async {
                           final text = await askText(
                             context,
@@ -107,13 +112,7 @@ class ProfilePage extends ConsumerWidget {
                   month,
                   now: now,
                   goalHours: settings.goalHours,
-                  costs: [
-                    for (final (service, cost) in costs)
-                      (
-                        service,
-                        '${settings.region.currency}${formatPrice(cost)}',
-                      ),
-                  ],
+                  costs: costs,
                 ),
                 const SizedBox(height: 12),
                 GlassCard(
@@ -253,7 +252,7 @@ class _MonthCard extends ConsumerWidget {
           ],
         ),
         const SizedBox(height: 14),
-        InkWell(
+        ButtonInk(
           borderRadius: BorderRadius.circular(8),
           onTap: () async {
             final picked = await askChoice(

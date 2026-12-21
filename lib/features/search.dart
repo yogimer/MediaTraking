@@ -32,13 +32,17 @@ class _SearchPageState extends ConsumerState<SearchPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      bottom: false,
+    body: TopFade(
       child: CustomScrollView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         slivers: [
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+            padding: EdgeInsets.fromLTRB(
+              20,
+              statusBarSpace(context) + 16,
+              20,
+              8,
+            ),
             sliver: SliverList.list(
               children: [
                 const Text('Search', style: AppText.display),
@@ -46,6 +50,9 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                 TextField(
                   controller: _controller,
                   onChanged: _setQuery,
+                  // Otherwise the keyboard comes back with this page.
+                  onTapOutside: (_) =>
+                      FocusManager.instance.primaryFocus?.unfocus(),
                   textInputAction: TextInputAction.search,
                   autocorrect: false,
                   decoration: InputDecoration(
@@ -224,7 +231,7 @@ class _ResultRow extends ConsumerWidget {
     final status = ref.watch(
       entryProvider(title.id).select((e) => e?.item.status),
     );
-    return InkWell(
+    return ButtonInk(
       onTap: () => context.openTitle(title.id),
       borderRadius: BorderRadius.circular(16),
       child: Padding(

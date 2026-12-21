@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 import 'dart:ui';
 
@@ -10,6 +11,9 @@ import 'theme.dart';
 /// Space the floating tab bar covers at the bottom of a scrolling page.
 const tabBarSpace = 112.0;
 const pagePadding = EdgeInsets.symmetric(horizontal: 20);
+
+/// Lines up the text of [RowTile]s with the title of the sheet they are in.
+const sheetRowPadding = EdgeInsets.symmetric(horizontal: 4);
 
 String imageUrl(String path, {int width = 342}) =>
     'https://image.tmdb.org/t/p/w$width$path';
@@ -59,6 +63,24 @@ class _Placeholder extends StatelessWidget {
   final String name;
   final bool showName;
 
+  /// Small enough that the longest word fits on one line.
+  double _fontSize(BuildContext context, double width) {
+    final size = min(20.0, (width + 20) / 7);
+    final longest = TextPainter(
+      text: TextSpan(
+        // One word per line, so the width is that of the longest word.
+        text: name.replaceAll(' ', '\n'),
+        style: AppText.title.copyWith(fontSize: size),
+      ),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final fits = min(1.0, width / longest.width);
+    longest.dispose();
+    // Rounded down a little, because glyph widths don't scale exactly.
+    return fits == 1 ? size : size * fits * 0.98;
+  }
+
   @override
   Widget build(BuildContext context) {
     final hue = (name.codeUnits.fold(7, (h, c) => h * 31 + c) * 137 % 360)
@@ -78,7 +100,8 @@ class _Placeholder extends StatelessWidget {
         builder: (context, box) => !showName || box.maxWidth < 60
             ? const SizedBox.expand()
             : Padding(
-                padding: const EdgeInsets.all(10),
+                // Leaves room for the progress bar on library posters.
+                padding: const EdgeInsets.fromLTRB(10, 10, 10, 20),
                 child: Align(
                   alignment: Alignment.bottomLeft,
                   child: ExcludeSemantics(
@@ -87,7 +110,7 @@ class _Placeholder extends StatelessWidget {
                       maxLines: 4,
                       overflow: TextOverflow.ellipsis,
                       style: AppText.title.copyWith(
-                        fontSize: min(20, box.maxWidth / 7),
+                        fontSize: _fontSize(context, box.maxWidth - 20),
                         color: const Color(0xCCFFFFFF),
                       ),
                     ),
@@ -148,6 +171,36 @@ class Poster extends StatelessWidget {
   );
 }
 
+/// An [InkWell] that screen readers announce as a button.
+class ButtonInk extends StatelessWidget {
+  const ButtonInk({
+    super.key,
+    required this.onTap,
+    required this.child,
+    this.borderRadius,
+    this.customBorder,
+    this.selected,
+  });
+  final VoidCallback? onTap;
+  final Widget child;
+  final BorderRadius? borderRadius;
+  final ShapeBorder? customBorder;
+  final bool? selected;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: onTap != null,
+    button: onTap != null,
+    selected: selected,
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: borderRadius,
+      customBorder: customBorder,
+      child: child,
+    ),
+  );
+}
+
 /// The translucent card used across the app.
 class GlassCard extends StatelessWidget {
   const GlassCard({
@@ -180,7 +233,7 @@ class GlassCard extends StatelessWidget {
       ),
       child: Material(
         type: MaterialType.transparency,
-        child: InkWell(
+        child: ButtonInk(
           borderRadius: radius,
           onTap: onTap,
           child: Padding(padding: padding, child: child),
@@ -222,6 +275,7 @@ class RowTile extends StatelessWidget {
     this.onTap,
     this.trailing,
     this.color,
+    this.selected,
   });
 
   final String title;
@@ -232,9 +286,13 @@ class RowTile extends StatelessWidget {
   final Widget? trailing;
   final Color? color;
 
+  /// For rows that are one choice out of several.
+  final bool? selected;
+
   @override
-  Widget build(BuildContext context) => InkWell(
+  Widget build(BuildContext context) => ButtonInk(
     onTap: onTap,
+    selected: selected,
     borderRadius: BorderRadius.circular(20),
     child: ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 52),
@@ -675,8 +733,9 @@ class WatchCheck extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
+    container: true,
     checked: checked,
-    button: true,
+    enabled: onTap != null,
     label: label,
     child: InkResponse(
       onTap: onTap,
@@ -802,6 +861,109 @@ class Ambient extends StatelessWidget {
   );
 }
 
+/// Fades a scrolling page out under the status bar. The page adds
+/// [statusBarSpace] above its first item.
+class TopFade extends StatelessWidget {
+  const TopFade({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final top = statusBarSpace(context);
+    return ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (rect) => LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: const [Color(0x00FFFFFF), Color(0x00FFFFFF), Colors.white],
+        stops: [0, top * 0.6 / rect.height, (top + 6) / rect.height],
+      ).createShader(rect),
+      child: SafeArea(top: false, bottom: false, child: child),
+    );
+  }
+}
+
+double statusBarSpace(BuildContext context) =>
+    MediaQuery.paddingOf(context).top;
+
+/// Darkens the top of a page whose artwork runs under the status bar, once
+/// [revealAt] pixels have scrolled past. Shows [title] when there is one.
+class ScrollHeader extends StatefulWidget {
+  const ScrollHeader({
+    super.key,
+    required this.revealAt,
+    required this.child,
+    this.title,
+  });
+  final double revealAt;
+  final String? title;
+  final Widget child;
+
+  @override
+  State<ScrollHeader> createState() => _ScrollHeaderState();
+}
+
+class _ScrollHeaderState extends State<ScrollHeader> {
+  bool _shown = false;
+
+  bool _onScroll(ScrollNotification n) {
+    if (n.depth == 0 && n.metrics.axis == Axis.vertical) {
+      final shown = n.metrics.pixels > widget.revealAt;
+      if (shown != _shown) setState(() => _shown = shown);
+    }
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final top = statusBarSpace(context);
+    final title = widget.title;
+    return Stack(
+      children: [
+        NotificationListener(onNotification: _onScroll, child: widget.child),
+        IgnorePointer(
+          child: ExcludeSemantics(
+            child: AnimatedOpacity(
+              opacity: _shown ? 1 : 0,
+              duration: const Duration(milliseconds: 180),
+              child: Container(
+                height: top + (title == null ? 10 : 72),
+                padding: EdgeInsets.fromLTRB(72, top + 8, 72, 0),
+                alignment: Alignment.topCenter,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: const [
+                      AppColors.ink,
+                      AppColors.ink,
+                      Color(0x000A0A0C),
+                    ],
+                    stops: [0, title == null ? 0.7 : 0.88, 1],
+                  ),
+                ),
+                child: title == null
+                    ? null
+                    : SizedBox(
+                        height: 44,
+                        child: Center(
+                          child: Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppText.title.copyWith(fontSize: 17),
+                          ),
+                        ),
+                      ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// A pushed page with a back button, a heading and a scrolling body.
 class SubPage extends StatelessWidget {
   const SubPage({
@@ -821,10 +983,14 @@ class SubPage extends StatelessWidget {
     body: Stack(
       children: [
         Positioned.fill(child: Ambient(color: color)),
-        SafeArea(
-          bottom: false,
+        TopFade(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, tabBarSpace),
+            padding: EdgeInsets.fromLTRB(
+              20,
+              statusBarSpace(context) + 8,
+              20,
+              tabBarSpace,
+            ),
             children: [
               Row(
                 children: [
@@ -910,7 +1076,14 @@ void showToast(
         persist: false,
         action: undo == null
             ? null
-            : SnackBarAction(label: 'Undo', onPressed: undo),
+            : SnackBarAction(
+                label: 'Undo',
+                onPressed: () {
+                  // Also drops a trophy message waiting behind this one.
+                  messenger.clearSnackBars();
+                  unawaited(undo());
+                },
+              ),
       ),
     );
 }
@@ -1017,10 +1190,12 @@ Future<T?> askChoice<T>(
         Flexible(
           child: ListView(
             shrinkWrap: true,
+            padding: sheetRowPadding,
             children: [
               for (final (label, value) in options)
                 RowTile(
                   title: label,
+                  selected: value == selected,
                   onTap: () => Navigator.pop(context, value),
                   trailing: value == selected
                       ? const Icon(Icons.check_rounded, color: AppColors.amber)

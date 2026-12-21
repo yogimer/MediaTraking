@@ -3161,6 +3161,17 @@ class $UserServicesTable extends UserServices
     type: DriftSqlType.double,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _currencyMeta = const VerificationMeta(
+    'currency',
+  );
+  @override
+  late final GeneratedColumn<String> currency = GeneratedColumn<String>(
+    'currency',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _updatedAtMeta = const VerificationMeta(
     'updatedAt',
   );
@@ -3191,6 +3202,7 @@ class $UserServicesTable extends UserServices
   List<GeneratedColumn> get $columns => [
     service,
     monthlyPrice,
+    currency,
     updatedAt,
     deleted,
   ];
@@ -3221,6 +3233,12 @@ class $UserServicesTable extends UserServices
           data['monthly_price']!,
           _monthlyPriceMeta,
         ),
+      );
+    }
+    if (data.containsKey('currency')) {
+      context.handle(
+        _currencyMeta,
+        currency.isAcceptableOrUnknown(data['currency']!, _currencyMeta),
       );
     }
     if (data.containsKey('updated_at')) {
@@ -3254,6 +3272,10 @@ class $UserServicesTable extends UserServices
         DriftSqlType.double,
         data['${effectivePrefix}monthly_price'],
       ),
+      currency: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}currency'],
+      ),
       updatedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}updated_at'],
@@ -3274,11 +3296,15 @@ class $UserServicesTable extends UserServices
 class UserService extends DataClass implements Insertable<UserService> {
   final String service;
   final double? monthlyPrice;
+
+  /// The symbol the price was entered in. Null when there is no price.
+  final String? currency;
   final int updatedAt;
   final bool deleted;
   const UserService({
     required this.service,
     this.monthlyPrice,
+    this.currency,
     required this.updatedAt,
     required this.deleted,
   });
@@ -3288,6 +3314,9 @@ class UserService extends DataClass implements Insertable<UserService> {
     map['service'] = Variable<String>(service);
     if (!nullToAbsent || monthlyPrice != null) {
       map['monthly_price'] = Variable<double>(monthlyPrice);
+    }
+    if (!nullToAbsent || currency != null) {
+      map['currency'] = Variable<String>(currency);
     }
     map['updated_at'] = Variable<int>(updatedAt);
     map['deleted'] = Variable<bool>(deleted);
@@ -3300,6 +3329,9 @@ class UserService extends DataClass implements Insertable<UserService> {
       monthlyPrice: monthlyPrice == null && nullToAbsent
           ? const Value.absent()
           : Value(monthlyPrice),
+      currency: currency == null && nullToAbsent
+          ? const Value.absent()
+          : Value(currency),
       updatedAt: Value(updatedAt),
       deleted: Value(deleted),
     );
@@ -3313,6 +3345,7 @@ class UserService extends DataClass implements Insertable<UserService> {
     return UserService(
       service: serializer.fromJson<String>(json['service']),
       monthlyPrice: serializer.fromJson<double?>(json['monthlyPrice']),
+      currency: serializer.fromJson<String?>(json['currency']),
       updatedAt: serializer.fromJson<int>(json['updatedAt']),
       deleted: serializer.fromJson<bool>(json['deleted']),
     );
@@ -3323,6 +3356,7 @@ class UserService extends DataClass implements Insertable<UserService> {
     return <String, dynamic>{
       'service': serializer.toJson<String>(service),
       'monthlyPrice': serializer.toJson<double?>(monthlyPrice),
+      'currency': serializer.toJson<String?>(currency),
       'updatedAt': serializer.toJson<int>(updatedAt),
       'deleted': serializer.toJson<bool>(deleted),
     };
@@ -3331,11 +3365,13 @@ class UserService extends DataClass implements Insertable<UserService> {
   UserService copyWith({
     String? service,
     Value<double?> monthlyPrice = const Value.absent(),
+    Value<String?> currency = const Value.absent(),
     int? updatedAt,
     bool? deleted,
   }) => UserService(
     service: service ?? this.service,
     monthlyPrice: monthlyPrice.present ? monthlyPrice.value : this.monthlyPrice,
+    currency: currency.present ? currency.value : this.currency,
     updatedAt: updatedAt ?? this.updatedAt,
     deleted: deleted ?? this.deleted,
   );
@@ -3345,6 +3381,7 @@ class UserService extends DataClass implements Insertable<UserService> {
       monthlyPrice: data.monthlyPrice.present
           ? data.monthlyPrice.value
           : this.monthlyPrice,
+      currency: data.currency.present ? data.currency.value : this.currency,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deleted: data.deleted.present ? data.deleted.value : this.deleted,
     );
@@ -3355,6 +3392,7 @@ class UserService extends DataClass implements Insertable<UserService> {
     return (StringBuffer('UserService(')
           ..write('service: $service, ')
           ..write('monthlyPrice: $monthlyPrice, ')
+          ..write('currency: $currency, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deleted: $deleted')
           ..write(')'))
@@ -3362,13 +3400,15 @@ class UserService extends DataClass implements Insertable<UserService> {
   }
 
   @override
-  int get hashCode => Object.hash(service, monthlyPrice, updatedAt, deleted);
+  int get hashCode =>
+      Object.hash(service, monthlyPrice, currency, updatedAt, deleted);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is UserService &&
           other.service == this.service &&
           other.monthlyPrice == this.monthlyPrice &&
+          other.currency == this.currency &&
           other.updatedAt == this.updatedAt &&
           other.deleted == this.deleted);
 }
@@ -3376,12 +3416,14 @@ class UserService extends DataClass implements Insertable<UserService> {
 class UserServicesCompanion extends UpdateCompanion<UserService> {
   final Value<String> service;
   final Value<double?> monthlyPrice;
+  final Value<String?> currency;
   final Value<int> updatedAt;
   final Value<bool> deleted;
   final Value<int> rowid;
   const UserServicesCompanion({
     this.service = const Value.absent(),
     this.monthlyPrice = const Value.absent(),
+    this.currency = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deleted = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -3389,6 +3431,7 @@ class UserServicesCompanion extends UpdateCompanion<UserService> {
   UserServicesCompanion.insert({
     required String service,
     this.monthlyPrice = const Value.absent(),
+    this.currency = const Value.absent(),
     required int updatedAt,
     this.deleted = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -3397,6 +3440,7 @@ class UserServicesCompanion extends UpdateCompanion<UserService> {
   static Insertable<UserService> custom({
     Expression<String>? service,
     Expression<double>? monthlyPrice,
+    Expression<String>? currency,
     Expression<int>? updatedAt,
     Expression<bool>? deleted,
     Expression<int>? rowid,
@@ -3404,6 +3448,7 @@ class UserServicesCompanion extends UpdateCompanion<UserService> {
     return RawValuesInsertable({
       if (service != null) 'service': service,
       if (monthlyPrice != null) 'monthly_price': monthlyPrice,
+      if (currency != null) 'currency': currency,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deleted != null) 'deleted': deleted,
       if (rowid != null) 'rowid': rowid,
@@ -3413,6 +3458,7 @@ class UserServicesCompanion extends UpdateCompanion<UserService> {
   UserServicesCompanion copyWith({
     Value<String>? service,
     Value<double?>? monthlyPrice,
+    Value<String?>? currency,
     Value<int>? updatedAt,
     Value<bool>? deleted,
     Value<int>? rowid,
@@ -3420,6 +3466,7 @@ class UserServicesCompanion extends UpdateCompanion<UserService> {
     return UserServicesCompanion(
       service: service ?? this.service,
       monthlyPrice: monthlyPrice ?? this.monthlyPrice,
+      currency: currency ?? this.currency,
       updatedAt: updatedAt ?? this.updatedAt,
       deleted: deleted ?? this.deleted,
       rowid: rowid ?? this.rowid,
@@ -3434,6 +3481,9 @@ class UserServicesCompanion extends UpdateCompanion<UserService> {
     }
     if (monthlyPrice.present) {
       map['monthly_price'] = Variable<double>(monthlyPrice.value);
+    }
+    if (currency.present) {
+      map['currency'] = Variable<String>(currency.value);
     }
     if (updatedAt.present) {
       map['updated_at'] = Variable<int>(updatedAt.value);
@@ -3452,6 +3502,7 @@ class UserServicesCompanion extends UpdateCompanion<UserService> {
     return (StringBuffer('UserServicesCompanion(')
           ..write('service: $service, ')
           ..write('monthlyPrice: $monthlyPrice, ')
+          ..write('currency: $currency, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deleted: $deleted, ')
           ..write('rowid: $rowid')
@@ -5474,6 +5525,7 @@ typedef $$UserServicesTableCreateCompanionBuilder =
     UserServicesCompanion Function({
       required String service,
       Value<double?> monthlyPrice,
+      Value<String?> currency,
       required int updatedAt,
       Value<bool> deleted,
       Value<int> rowid,
@@ -5482,6 +5534,7 @@ typedef $$UserServicesTableUpdateCompanionBuilder =
     UserServicesCompanion Function({
       Value<String> service,
       Value<double?> monthlyPrice,
+      Value<String?> currency,
       Value<int> updatedAt,
       Value<bool> deleted,
       Value<int> rowid,
@@ -5503,6 +5556,11 @@ class $$UserServicesTableFilterComposer
 
   ColumnFilters<double> get monthlyPrice => $composableBuilder(
     column: $table.monthlyPrice,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get currency => $composableBuilder(
+    column: $table.currency,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -5536,6 +5594,11 @@ class $$UserServicesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get currency => $composableBuilder(
+    column: $table.currency,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get updatedAt => $composableBuilder(
     column: $table.updatedAt,
     builder: (column) => ColumnOrderings(column),
@@ -5563,6 +5626,9 @@ class $$UserServicesTableAnnotationComposer
     column: $table.monthlyPrice,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get currency =>
+      $composableBuilder(column: $table.currency, builder: (column) => column);
 
   GeneratedColumn<int> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
@@ -5604,12 +5670,14 @@ class $$UserServicesTableTableManager
               ({
                 Value<String> service = const Value.absent(),
                 Value<double?> monthlyPrice = const Value.absent(),
+                Value<String?> currency = const Value.absent(),
                 Value<int> updatedAt = const Value.absent(),
                 Value<bool> deleted = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => UserServicesCompanion(
                 service: service,
                 monthlyPrice: monthlyPrice,
+                currency: currency,
                 updatedAt: updatedAt,
                 deleted: deleted,
                 rowid: rowid,
@@ -5618,12 +5686,14 @@ class $$UserServicesTableTableManager
               ({
                 required String service,
                 Value<double?> monthlyPrice = const Value.absent(),
+                Value<String?> currency = const Value.absent(),
                 required int updatedAt,
                 Value<bool> deleted = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => UserServicesCompanion.insert(
                 service: service,
                 monthlyPrice: monthlyPrice,
+                currency: currency,
                 updatedAt: updatedAt,
                 deleted: deleted,
                 rowid: rowid,

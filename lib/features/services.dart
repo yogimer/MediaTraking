@@ -16,6 +16,20 @@ double? costPerHour(UserService service, MonthStats month) {
   return price == null || minutes == 0 ? null : price / (minutes / 60);
 }
 
+/// What the services cost a month, one amount per currency: "₹649 + £10".
+String monthlyTotal(List<UserService> services) {
+  final totals = <String, double>{};
+  for (final s in services) {
+    if (s.monthlyPrice case final price?) {
+      totals.update(s.currency ?? '', (t) => t + price, ifAbsent: () => price);
+    }
+  }
+  return [
+    for (final MapEntry(key: currency, value: total) in totals.entries)
+      if (total > 0) '$currency${formatPrice(total)}',
+  ].join(' + ');
+}
+
 String formatPrice(double price) => price == price.roundToDouble()
     ? price.toStringAsFixed(0)
     : price.toStringAsFixed(2);
@@ -31,8 +45,10 @@ class ServicesPage extends ConsumerWidget {
   ) async {
     final text = await askText(
       context,
-      title: '${service.service} per month',
-      initial: service.monthlyPrice == null
+      title: '${service.service}, ${region.currency} per month',
+      // A price in another currency is no use as a starting point.
+      initial:
+          service.monthlyPrice == null || service.currency != region.currency
           ? ''
           : formatPrice(service.monthlyPrice!),
       hint: 'Price in ${region.currency}',
@@ -48,7 +64,11 @@ class ServicesPage extends ConsumerWidget {
     }
     await ref
         .read(repositoryProvider)
-        .putService(service.service, monthlyPrice: price);
+        .putService(
+          service.service,
+          monthlyPrice: price,
+          currency: price == null ? null : region.currency,
+        );
   }
 
   @override
@@ -58,7 +78,7 @@ class ServicesPage extends ConsumerWidget {
     final mine = ref.watch(servicesProvider).value ?? const [];
     final month = ref.watch(monthStatsProvider);
     final names = {for (final s in mine) s.service};
-    final total = mine.fold(0.0, (sum, s) => sum + (s.monthlyPrice ?? 0));
+    final total = monthlyTotal(mine);
     return SubPage(
       title: 'Where do you watch?',
       children: [
@@ -86,9 +106,7 @@ class ServicesPage extends ConsumerWidget {
           const SizedBox(height: 20),
           SectionHeader(
             'Your services',
-            note: total == 0
-                ? null
-                : '${region.currency}${formatPrice(total)} a month',
+            note: total.isEmpty ? null : '$total a month',
           ),
           CardGroup(
             children: [
@@ -99,12 +117,12 @@ class ServicesPage extends ConsumerWidget {
                       ? null
                       : costPerHour(s, month)) {
                     final cost? =>
-                      '${region.currency}${formatPrice(cost)} per hour this month',
+                      '${s.currency ?? ''}${formatPrice(cost)} per hour this month',
                     null => 'Nothing logged on it this month',
                   },
                   value: s.monthlyPrice == null
                       ? 'Set price'
-                      : '${region.currency}${formatPrice(s.monthlyPrice!)}',
+                      : '${s.currency ?? ''}${formatPrice(s.monthlyPrice!)}',
                   onTap: () => _editPrice(context, ref, s, region),
                 ),
             ],

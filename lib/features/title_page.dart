@@ -34,7 +34,8 @@ class TitlePage extends ConsumerWidget {
             Positioned.fill(
               child: Ambient(name: title.name, path: title.posterPath),
             ),
-            _Body(title),
+            // By then the big title has scrolled up to the back button.
+            ScrollHeader(revealAt: 220, title: title.name, child: _Body(title)),
           ] else if (loading.hasError)
             Center(
               child: EmptyState(
@@ -162,7 +163,7 @@ class _Body extends ConsumerWidget {
                               ),
                             ),
                             const SizedBox(width: 12),
-                            Flexible(
+                            Expanded(
                               child: Text(
                                 c.role,
                                 textAlign: TextAlign.right,
@@ -232,11 +233,12 @@ class _Header extends StatelessWidget {
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
                       colors: [
-                        Color(0x660A0A0C),
-                        Color(0x000A0A0C),
+                        Color(0x400A0A0C),
+                        Color(0x1F0A0A0C),
+                        Color(0x470A0A0C),
                         Color(0xCC0A0A0C),
                       ],
-                      stops: [0, 0.3, 0.8],
+                      stops: [0, 0.25, 0.5, 0.8],
                     ),
                   ),
                 ),
@@ -689,7 +691,10 @@ Future<void> showWatchSheet(
               child: Text(subtitle, style: AppText.body),
             ),
           const SizedBox(height: 8),
-          ...actions(sheet),
+          Padding(
+            padding: sheetRowPadding,
+            child: Column(children: actions(sheet)),
+          ),
           const SizedBox(height: 8),
         ],
       ),
@@ -861,7 +866,7 @@ class _Seasons extends ConsumerWidget {
           children: [
             for (final MapEntry(key: number, value: episodes)
                 in seasons.entries)
-              InkWell(
+              ButtonInk(
                 onTap: () => context.openEpisodes(titleId, season: number),
                 borderRadius: BorderRadius.circular(20),
                 child: Padding(
